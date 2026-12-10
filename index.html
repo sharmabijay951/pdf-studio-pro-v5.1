@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>PDF Studio Pro — Offline PDF Workbench</title>
+  <meta name="theme-color" content="#4f46e5" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/icon.svg" />
+  <link rel="stylesheet" href="src/styles.css" />
+  <script type="module" src="src/main.js"></script>
+</head>
+<body>
+  <div id="fileProtoWarn" class="proto-warn hidden">
+    ⚠ Aapne <code>index.html</code> ko direct double-click (<code>file://</code>) se khola hai. Folder me terminal kholkar <code>python3 start-server.py</code> chalayein aur browser me <code>http://localhost:8090</code> kholein.
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">📄</span>
+      <b>PDF Studio</b>
+      <span class="badge">v5.0 Mobile+PC</span>
+    </div>
+    <div class="meta-stats">
+      <span id="count">0 pages</span>
+      <span id="memInfo" class="muted-pill">0.0 MB RAM</span>
+      <span id="workerBadge" class="muted-pill" title="Background Web Worker status">Worker: Init</span>
+    </div>
+    <button id="theme" class="icon-only" title="Toggle Dark/Light Theme">🌓</button>
+  </header>
+
+  <!-- Primary Action Bar -->
+  <nav class="bar">
+    <label class="btn pri">
+      ＋ Add PDF / Images
+      <input id="file" type="file" accept=".pdf,application/pdf,image/*" multiple hidden />
+    </label>
+    <button id="blank" title="Insert Blank A4 Page">□ Blank A4</button>
+    <button id="combineOnOneBtn" title="Selected 2+ PDFs ko 1 Blank A4 par upar Pure Vector me attach karein (neeche khali)">🧩 Combine on 1 A4</button>
+    <button id="addTextPageBtn" title="Create a page from Text / Notes">📝 Text→Page</button>
+    <button id="ocrSelectedBtn" title="Extract text from selected/first page using lazy OCR">🔍 OCR</button>
+    <button id="selAll">Select All</button>
+    <button id="selNone">Clear Sel</button>
+    <button id="rotSel">↻ Rotate</button>
+    <button id="delSel" class="danger-outline">🗑 Delete</button>
+    <button id="clearAll" class="danger-outline">Reset</button>
+  </nav>
+
+  <!-- Split / Extract / Export Bar -->
+  <nav class="bar">
+    <input id="ranges" type="text" placeholder="Pages range e.g. 1-3, 5, 8-10" />
+    <button id="applyRange">Select Range</button>
+    <button id="extract">Extract → PDF</button>
+    <button id="split">Split Ranges</button>
+    <button id="exportPdf" class="btn success">⬇ Export PDF</button>
+    <button id="sharePdfBtn" title="Share PDF directly on Phone (WhatsApp / Drive / Print)">📤 Share</button>
+    <button id="printPdfBtn" title="Open/Print final PDF directly">🖨 Print</button>
+  </nav>
+
+  <!-- Power Tools & Settings -->
+  <nav class="bar subbar">
+    <details class="panel-drop">
+      <summary>🗜 Compress / Watermark / Flatten</summary>
+      <div class="drop-body">
+        <label class="chk">
+          <input id="compressToggle" type="checkbox" />
+          <span>Compress PDF</span>
+        </label>
+        <label>Preset
+          <select id="compressPreset">
+            <option value="low">High Compression (100 DPI)</option>
+            <option value="balanced" selected>Balanced (130 DPI)</option>
+            <option value="high">Light Compression (170 DPI)</option>
+          </select>
+        </label>
+        <button id="estimateSizeBtn" type="button">📊 Estimate Size</button>
+        <span id="sizeEstLabel" class="est-pill"></span>
+        <label>Watermark
+          <input id="watermarkText" type="text" placeholder="e.g. CONFIDENTIAL" />
+        </label>
+        <label class="chk">
+          <input id="pageNumToggle" type="checkbox" />
+          <span>Page Numbers</span>
+        </label>
+        <label class="chk" title="Bake form fields & annotations permanently">
+          <input id="flattenToggle" type="checkbox" />
+          <span>Flatten Forms</span>
+        </label>
+      </div>
+    </details>
+
+    <details class="panel-drop">
+      <summary>🔒 Password Protect</summary>
+      <div class="drop-body">
+        <input id="userPassword" type="password" placeholder="Open Password (optional)" autocomplete="new-password" />
+        <input id="ownerPassword" type="password" placeholder="Owner Password (optional)" autocomplete="new-password" />
+        <label class="chk">
+          <input id="allowPrint" type="checkbox" checked />
+          <span>Allow Print</span>
+        </label>
+        <label class="chk">
+          <input id="allowCopy" type="checkbox" checked />
+          <span>Allow Copy</span>
+        </label>
+        <span class="mini-note">Locked PDF unlock karne ke liye bas upload karein aur yahan khali chhod kar Export kar dein.</span>
+      </div>
+    </details>
+
+    <details class="panel-drop">
+      <summary>🖼 PDF → Images (.zip)</summary>
+      <div class="drop-body">
+        <label>DPI
+          <select id="dpi">
+            <option value="72">72 DPI (Fast)</option>
+            <option value="150" selected>150 DPI (Standard)</option>
+            <option value="250">250 DPI (Sharp)</option>
+          </select>
+        </label>
+        <label>Format
+          <select id="fmt">
+            <option value="png">PNG (Lossless)</option>
+            <option value="jpg">JPG (Smaller)</option>
+          </select>
+        </label>
+        <button id="exportImg" class="btn pri">⬇ Export ZIP</button>
+      </div>
+    </details>
+
+    <details class="panel-drop">
+      <summary>📐 Image → PDF Layout</summary>
+      <div class="drop-body">
+        <label>Page Size
+          <select id="size">
+            <option value="fit">Fit to Image</option>
+            <option value="a4" selected>A4</option>
+            <option value="letter">Letter</option>
+          </select>
+        </label>
+        <label>Orientation
+          <select id="orient">
+            <option value="auto" selected>Auto</option>
+            <option value="p">Portrait</option>
+            <option value="l">Landscape</option>
+          </select>
+        </label>
+        <label>Margin (mm)
+          <input id="margin" type="number" value="0" min="0" max="50" style="width:4.5em" />
+        </label>
+      </div>
+    </details>
+
+    <details class="panel-drop">
+      <summary>🏷 Metadata</summary>
+      <div class="drop-body">
+        <input id="metaTitle" type="text" placeholder="PDF Title" />
+        <input id="metaAuthor" type="text" placeholder="Author Name" />
+        <input id="metaSubject" type="text" placeholder="Subject / Notes" />
+        <label class="chk">
+          <input id="stripMeta" type="checkbox" />
+          <span>Strip Producer/Creator</span>
+        </label>
+      </div>
+    </details>
+  </nav>
+
+  <div class="status-wrap">
+    <p id="status" role="status">Ready — PDF ya images drag &amp; drop karein ya "Add" dabaein.</p>
+    <div id="progressTrack" class="progress-track hidden">
+      <div id="progressFill" class="progress-fill"></div>
+    </div>
+  </div>
+
+  <main id="grid" class="grid">
+    <div class="hint">
+      <p><b>PDFs ya Images yahan drop karein, ya upar "＋ Add PDF / Images" dabaein</b></p>
+      <p class="subhint">Har page ko photo card ki tarah manage karein — Merge, Split, Attach, Click-to-Edit PDF Text, Interactive Vector Editor, Crop, Compress, Flatten, Password Protect aur OCR.</p>
+    </div>
+  </main>
+
+  <!-- Pro Interactive Object-Based Vector Editor Modal -->
+  <div id="editorModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="editor-bar">
+        <div class="tool-grp">
+          <button class="tool-btn active" data-tool="select" title="Click any item to move, resize, edit or delete">👆 Select</button>
+          <button class="tool-btn" data-tool="smartText" title="Click existing PDF text to edit it directly">✨ Edit PDF Text</button>
+          <button class="tool-btn" data-tool="text" title="Add new crisp Vector Text">T Text</button>
+          <button class="tool-btn" data-tool="whiteout" title="Cover area with patch box">▭ Whiteout</button>
+          <button class="tool-btn" data-tool="eyedropper" title="Pick exact page background color">💧 Pick</button>
+          <button class="tool-btn" data-tool="highlight" title="Translucent Highlighter">🖍 Highlight</button>
+          <button class="tool-btn" data-tool="rect" title="Draw Box / Border">▢ Box</button>
+          <button class="tool-btn" data-tool="draw" title="Vector Freehand Draw / Sign">✏ Draw</button>
+          <button class="tool-btn" data-tool="pdfEmbed" title="Attach another PDF page directly as Pure Vector (zero blur)">📄 +PDF (Vector)</button>
+          <button class="tool-btn" data-tool="stamp" title="Insert Image / Logo / Seal">🖼 Stamp</button>
+          <button class="tool-btn" data-tool="crop" title="Drag to Crop Page">✂ Crop</button>
+          <input id="stampFile" type="file" accept="image/*" hidden />
+          <input id="embedPdfFile" type="file" accept=".pdf,application/pdf" multiple hidden />
+        </div>
+        <div class="tool-grp">
+          <label class="mini">Ink <input id="inkColor" type="color" value="#111827" /></label>
+          <label class="mini">Patch <input id="patchColor" type="color" value="#ffffff" /></label>
+          <label class="mini">Size <input id="toolSize" type="range" min="2" max="20" value="6" /></label>
+          <input id="textInput" type="text" placeholder="Text likhein / selected text edit karein" />
+        </div>
+        <div class="tool-grp">
+          <button id="zoomOutBtn" title="Zoom Out">−</button>
+          <span id="zoomLabel" class="muted-pill">100%</span>
+          <button id="zoomInBtn" title="Zoom In">＋</button>
+          <button id="zoomFitBtn" title="Fit page to screen width">Fit</button>
+          <button id="gridToggleBtn" class="tool-btn active" title="Show/Hide non-printing layout grid (print/export me nahi aayegi)">⊞ Grid</button>
+          <select id="gridDensity" class="mini-sel" title="Grid spacing">
+            <option value="20" selected>Grid 5%</option>
+            <option value="10">Grid 10%</option>
+            <option value="40">Grid Fine</option>
+            <option value="a4cm">A4 ~1cm</option>
+          </select>
+          <button id="snapToggleBtn" class="tool-btn active" title="Snap objects to grid lines while moving/resizing">🧲 Snap</button>
+          <button id="ratioToggleBtn" class="tool-btn active" title="ON = Free Stretch (kisi bhi side se khinch kar fit karein) | OFF = Corner Ratio Lock">🔓 Free Fit</button>
+          <select id="fitSlotSel" class="mini-sel hidden" title="Selected item ko 1 click me 1/4 slot me fit karein">
+            <option value="">⊞ Fit Slot...</option>
+            <option value="q1">↖ 1/4 Top-Left</option>
+            <option value="q2">↗ 1/4 Top-Right</option>
+            <option value="q3">↙ 1/4 Bottom-Left</option>
+            <option value="q4">↘ 1/4 Bottom-Right</option>
+            <option value="top">⬆ Top Half (1/2)</option>
+            <option value="bot">⬇ Bottom Half (1/2)</option>
+            <option value="full">⬜ Full A4</option>
+          </select>
+          <button id="deleteObjBtn" class="danger-outline hidden" title="Delete selected object (Del)">🗑 Del Item</button>
+          <button id="saveSignBtn" title="Save drawn strokes as reusable signature">💾 Save Sign</button>
+          <button id="useSignBtn" title="Place saved signature">✍ Sign</button>
+          <button id="resetCropBtn" class="hidden">Reset Crop</button>
+          <button id="undoBtn">↩ Undo</button>
+          <button id="clearEditsBtn" class="danger-outline">Clear</button>
+          <button id="saveEditorBtn" class="btn success">✔ Save</button>
+          <button id="closeEditorBtn">✕</button>
+        </div>
+      </div>
+      <div class="editor-tip" id="editorTip">Select mode me kisi bhi object ko click karke move/resize/delete kar sakte hain. Purana PDF text badalne ke liye "✨ Edit PDF Text" dabaein.</div>
+      <div class="stage-wrap" id="stageWrap">
+        <div class="stage" id="editorStage">
+          <canvas id="bgCanvas"></canvas>
+          <canvas id="overlayCanvas"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Text to PDF Page Modal -->
+  <div id="textModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-box small-modal">
+      <div class="editor-bar">
+        <b>📝 Text / Notes → PDF Page</b>
+        <button id="closeTextModal">✕</button>
+      </div>
+      <div class="text-modal-body">
+        <input id="textPageTitle" type="text" placeholder="Heading / Title (optional)" />
+        <textarea id="textPageBody" rows="10" placeholder="Apna text ya notes yahan paste/likhein..."></textarea>
+        <div class="text-modal-foot">
+          <label class="mini">Font Size <input id="textPageSize" type="number" value="12" min="8" max="28" style="width:4em" /></label>
+          <button id="insertTextPageConfirm" class="btn pri">Add to Workbench</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lazy OCR Modal -->
+  <div id="ocrModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-box small-modal">
+      <div class="editor-bar">
+        <b>🔍 On-Demand OCR (Scan / Image → Text)</b>
+        <button id="closeOcrModal">✕</button>
+      </div>
+      <div class="text-modal-body">
+        <div class="tool-grp">
+          <label class="mini">Language
+            <select id="ocrLang">
+              <option value="eng" selected>English (Fast)</option>
+              <option value="hin">Hindi (Devanagari)</option>
+              <option value="eng+hin">English + Hindi</option>
+            </select>
+          </label>
+          <button id="runOcrBtn" class="btn pri">Start OCR</button>
+          <span id="ocrStatus" class="mini-note">Pehli baar ~5–15 MB language model cache hoga.</span>
+        </div>
+        <div id="ocrProgTrack" class="progress-track hidden">
+          <div id="ocrProgFill" class="progress-fill"></div>
+        </div>
+        <textarea id="ocrOutput" rows="11" placeholder="Extracted text yahan aayega..."></textarea>
+        <div class="text-modal-foot">
+          <div class="tool-grp">
+            <button id="copyOcrBtn">📋 Copy</button>
+            <button id="downloadOcrBtn">⬇ .txt</button>
+          </div>
+          <button id="ocrToPageBtn" class="btn success">＋ Add as Text Page</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
